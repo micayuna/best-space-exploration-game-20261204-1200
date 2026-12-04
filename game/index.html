@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Reach — Survey of the Far Belt</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; background: #04060d; color: #dfe9ff;
+    font-family: "Courier New", ui-monospace, Menlo, Consolas, monospace;
+  }
+  #wrap { width: 1280px; margin: 0 auto; padding: 12px 0 20px 0; }
+  h1 {
+    font-size: 15px; letter-spacing: 4px; color: #ffb454;
+    margin: 0 0 4px 0; font-weight: bold;
+  }
+  h1 span { color: #6ee7ff; letter-spacing: 2px; }
+  #sub { font-size: 11px; color: #8fa3c8; margin: 0 0 10px 0; letter-spacing: 1px; }
+  canvas {
+    display: block; width: 1280px; height: 720px;
+    background: #050914; border: 1px solid #1d2c4d;
+    box-shadow: 0 0 42px rgba(80, 140, 255, 0.18);
+  }
+  #help {
+    font-size: 11px; color: #8fa3c8; margin-top: 10px; line-height: 1.7;
+    letter-spacing: 0.5px;
+  }
+  #help b { color: #ffd9a0; }
+  #help .key {
+    display: inline-block; border: 1px solid #3a4f7d; border-radius: 3px;
+    padding: 0 5px; color: #cfe3ff; background: #0b1428; margin: 0 1px;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <h1>EMBER REACH <span>// SURVEY OF THE FAR BELT</span></h1>
+  <p id="sub">MSV LUMEN &middot; HALCYON GATE &middot; SURVEY ALL SIX WORLDS, THEN COME HOME BEFORE THE STORM</p>
+  <canvas id="game" width="1280" height="720"></canvas>
+  <div id="help">
+    <span class="key">W A S D</span>/<span class="key">&larr;&uarr;&darr;&rarr;</span> thrust &nbsp;
+    <span class="key">CLICK</span> set waypoint &nbsp;
+    <span class="key">E</span>/<span class="key">SPACE</span> scan &nbsp;
+    <span class="key">F</span> survey / dock &nbsp;
+    <span class="key">M</span> sound &nbsp;
+    <span class="key">P</span> pause &nbsp;
+    <span class="key">R</span> restart<br>
+    <b>Mission:</b> scan to reveal sites, survey one site on each of the six worlds, then dock at Halcyon Gate
+    before the solar storm arrives. Fuel burns only while you thrust &mdash; drift is free.
+  </div>
+</div>
+<script src="src/world.js"></script>
+<script src="src/ship.js"></script>
+<script src="src/scan.js"></script>
+<script src="src/render.js"></script>
+<script src="src/hud.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/shots.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>

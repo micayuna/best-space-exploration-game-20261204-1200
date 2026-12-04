@@ -1,0 +1,164 @@
+/* scan.js — the survey scan, the discovery log, and surveying a site.
+   Scan is the verb that turns the map from dots into places. */
+(function () {
+  "use strict";
+
+  var ER = window.ER;
+
+  ER.SCAN_RANGE = 520; /* sites inside this radius get revealed. */
+  ER.SCAN_COOLDOWN = 2.5; /* seconds between scans. */
+  ER.SURVEY_RANGE = 110; /* must be this close to a site to survey it. */
+  ER.DOCK_RANGE = 120; /* must be this close to the Gate to dock. */
+
+  /* The discovery log: timestamped entries, newest last, capped at 40. */
+  ER.addLog = function (game, tag, text) {
+    var stamp = ER.formatClock(Math.max(0, ER.MISSION_SECONDS - game.time));
+    game.log.push({ t: stamp, tag: tag, text: text });
+    if (game.log.length > 40) game.log.shift();
+    game.logFlash = 1; /* HUD flashes the newest line briefly. */
+  };
+
+  /* Fire a scan pulse. Reveals every unrevealed site in range and pings
+     the nearest world even when nothing is found. */
+  ER.fireScan = function (game) {
+    var ship = game.ship;
+    if (game.time - game.lastScanAt < ER.SCAN_COOLDOWN) return false;
+    game.lastScanAt = game.time;
+    game.scanPulse = { x: ship.x, y: ship.y, r: 10, max: ER.SCAN_RANGE };
+    ER.playSound("scan");
+    var found = 0;
+    var i, j, p, s, sp;
+    for (i = 0; i < ER.PLANETS.length; i++) {
+      p = ER.PLANETS[i];
+      for (j = 0; j < p.sites.length; j++) {
+        s = p.sites[j];
+        if (s.revealed) continue;
+        sp = ER.sitePos(p, s, game.time);
+        if (ER.distance(ship.x, ship.y, sp.x, sp.y) <= ER.SCAN_RANGE) {
+          s.revealed = true;
+          found++;
+          ER.addLog(game, "SCAN",
+            p.name + " — " + s.name + " revealed (" + ER.RESOURCES[s.res].label + ").");
+        }
+      }
+    }
+    if (found === 0) {
+      ER.addLog(game, "SCAN", "Scan clear — no new sites in range.");
+    } else {
+      game.score += found * 25;
+    }
+    return true;
+  };
+
+  /* The nearest revealed, unsurveyed site inside survey range, if any. */
+  ER.nearestSurveyableSite = function (game) {
+    var best = null, bestD = ER.SURVEY_RANGE;
+    var i, j, p, s, sp, d;
+    for (i = 0; i < ER.PLANETS.length; i++) {
+      p = ER.PLANETS[i];
+      for (j = 0; j < p.sites.length; j++) {
+        s = p.sites[j];
+        if (!s.revealed || s.surveyed) continue;
+        sp = ER.sitePos(p, s, game.time);
+        d = ER.distance(game.ship.x, game.ship.y, sp.x, sp.y);
+        if (d < bestD) {
+          bestD = d;
+          best = { planet: p, site: s, pos: sp, dist: d };
+        }
+      }
+    }
+    return best;
+  };
+
+  /* Survey the nearest site in range. Awards its resource, marks its
+     world surveyed, and writes the discovery into the log. */
+  ER.surveyNearest = function (game) {
+    var hit = ER.nearestSurveyableSite(game);
+    if (!hit) return false;
+    var s = hit.site, p = hit.planet;
+    s.surveyed = true;
+    var res = ER.RESOURCES[s.res];
+    game.resources[s.res] += s.amt;
+    game.discoveries++;
+    game.score += 150 + s.amt * res.value;
+    var firstForWorld = !p.surveyed;
+    if (firstForWorld) {
+      p.surveyed = true;
+      game.worldsSurveyed++;
+      game.score += 200;
+    }
+    ER.addLog(game, "FIND",
+      p.name + " — " + s.name + ": +" + s.amt + " " + res.label +
+      (firstForWorld ? " [WORLD " + game.worldsSurveyed + "/6]" : ""));
+    ER.addLog(game, "NOTE", s.note);
+    game.toast = {
+      text: "DISCOVERY LOGGED — " + s.name.toUpperCase(),
+      sub: "+" + s.amt + " " + res.label + "  ·  " + p.name +
+        (firstForWorld ? " surveyed " + game.worldsSurveyed + "/6" : ""),
+      until: game.time + 3.2
+    };
+    ER.playSound("discovery");
+    return true;
+  };
+
+  /* Can the ship dock at Halcyon Gate right now? Only once the survey
+     is complete — the Gate wants all six worlds first. */
+  ER.canDock = function (game) {
+    return game.worldsSurveyed >= 6 &&
+      ER.distance(game.ship.x, game.ship.y, ER.STATION.x, ER.STATION.y) < ER.DOCK_RANGE;
+  };
+
+  /* Docking ends the mission: score breakdown, time bonus, complete. */
+  ER.dockAtGate = function (game) {
+    if (!ER.canDock(game)) return false;
+    game.phase = "complete";
+    var timeLeft = Math.max(0, ER.MISSION_SECONDS - game.time);
+    game.timeBonus = Math.round(timeLeft) * 2;
+    game.score += game.timeBonus;
+    ER.addLog(game, "DONE", "Docked at Halcyon Gate — survey complete.");
+    ER.playSound("complete");
+    return true;
+  };
+
+  /* Running out the clock ends the mission the other way. */
+  ER.checkStormDeadline = function (game) {
+    if (game.phase !== "playing") return;
+    var left = ER.MISSION_SECONDS - game.time;
+    if (left <= 0) {
+      game.phase = "failed";
+      ER.addLog(game, "STORM", "Solar storm arrived — survey incomplete.");
+      ER.playSound("fail");
+    } else if (left <= ER.STORM_WARN_AT && !game.stormWarned) {
+      game.stormWarned = true;
+      ER.addLog(game, "STORM", "WARNING: storm in " +
+        ER.formatClock(left) + " — finish and dock!");
+      ER.playSound("warn");
+    }
+  };
+
+  /* Fuel at zero strands the ship; hull at zero ends it. */
+  ER.checkShipEnd = function (game) {
+    if (game.phase !== "playing") return;
+    var ship = game.ship;
+    if (ship.hull <= 0) {
+      game.phase = "failed";
+      game.failReason = "MSV Lumen broke apart. The survey is lost.";
+      ER.addLog(game, "LOST", "Hull failure — MSV Lumen lost.");
+      ER.playSound("fail");
+    } else if (ship.fuel <= 0 &&
+      Math.abs(ship.vx) < 12 && Math.abs(ship.vy) < 12) {
+      game.phase = "failed";
+      game.failReason = "Out of fuel, adrift in the dark. The survey is lost.";
+      ER.addLog(game, "LOST", "Fuel exhausted — adrift.");
+      ER.playSound("fail");
+    }
+  };
+
+  /* Refuel trickle while parked at the Gate: the station shares its tanks. */
+  ER.refuelAtGate = function (game, dt) {
+    var d = ER.distance(game.ship.x, game.ship.y, ER.STATION.x, ER.STATION.y);
+    if (d < 160) {
+      game.ship.fuel = Math.min(100, game.ship.fuel + 9 * dt);
+    }
+  };
+})();

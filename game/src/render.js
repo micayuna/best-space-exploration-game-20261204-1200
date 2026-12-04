@@ -1,0 +1,405 @@
+/* render.js — everything drawn on the canvas: the star Ember, six
+   worlds, the belt, the Gate, the ship, and the scan pulse. All art is
+   drawn from code; no image file is ever loaded. */
+(function () {
+  "use strict";
+
+  var ER = window.ER;
+  var W = 1280, H = 720;
+
+  /* Camera follows the ship, clamped so the belt edge never shows void. */
+  ER.cameraFor = function (ship) {
+    return {
+      x: ER.clamp(ship.x - W / 2, -ER.WORLD_RADIUS - 260, ER.WORLD_RADIUS + 260),
+      y: ER.clamp(ship.y - H / 2, -ER.WORLD_RADIUS - 260, ER.WORLD_RADIUS + 260)
+    };
+  };
+
+  ER.renderWorld = function (ctx, game) {
+    var cam = game.cam;
+    var t = game.time;
+    var i, j;
+
+    /* Deep-space backdrop. */
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#070b1a");
+    bg.addColorStop(0.55, "#050914");
+    bg.addColorStop(1, "#03040a");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    /* Nebula wash, drawn in world space with slow parallax. */
+    var neb = game.sky.nebulae;
+    for (i = 0; i < neb.length; i++) {
+      var nx = neb[i].x * 0.55 - cam.x * 0.55;
+      var ny = neb[i].y * 0.55 - cam.y * 0.55;
+      if (nx < -600 || nx > W + 600 || ny < -600 || ny > H + 600) continue;
+      var hue = neb[i].hue;
+      var col = hue < 0.33 ? "70,90,190" : hue < 0.66 ? "120,70,170" : "40,120,130";
+      var ng = ctx.createRadialGradient(nx, ny, 0, nx, ny, neb[i].r);
+      ng.addColorStop(0, "rgba(" + col + ",0.20)");
+      ng.addColorStop(1, "rgba(" + col + ",0)");
+      ctx.fillStyle = ng;
+      ctx.fillRect(nx - neb[i].r, ny - neb[i].r, neb[i].r * 2, neb[i].r * 2);
+    }
+
+    /* Starfield, also parallactic. Twinkle is frozen in shot mode. */
+    var st = game.sky.stars;
+    for (i = 0; i < st.length; i++) {
+      var sx = st[i].x * 0.8 - cam.x * 0.8;
+      var sy = st[i].y * 0.8 - cam.y * 0.8;
+      if (sx < -4 || sx > W + 4 || sy < -4 || sy > H + 4) continue;
+      var tw = 0.55 + 0.45 * Math.sin(t * 1.4 + st[i].tw);
+      ctx.globalAlpha = tw;
+      ctx.fillStyle = st[i].warm ? "#ffe9c4" : "#cfe3ff";
+      ctx.beginPath();
+      ctx.arc(sx, sy, st[i].r, 0, 6.2832);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    /* Ion storm zones: violet haze with a dashed rim. */
+    for (i = 0; i < ER.ION_ZONES.length; i++) {
+      var z = ER.ION_ZONES[i];
+      var zx = z.x - cam.x, zy = z.y - cam.y;
+      var zg = ctx.createRadialGradient(zx, zy, 0, zx, zy, z.r);
+      zg.addColorStop(0, "rgba(150,90,255,0.10)");
+      zg.addColorStop(0.8, "rgba(150,90,255,0.16)");
+      zg.addColorStop(1, "rgba(150,90,255,0)");
+      ctx.fillStyle = zg;
+      ctx.beginPath();
+      ctx.arc(zx, zy, z.r, 0, 6.2832);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(190,140,255,0.5)";
+      ctx.setLineDash([8, 10]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(zx, zy, z.r, 0, 6.2832);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#c9a6ff";
+      ctx.font = "bold 11px 'Courier New', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(z.name, zx, zy - z.r - 10);
+    }
+
+    /* Asteroid belt. */
+    ctx.fillStyle = "#8d7d6b";
+    var rocks = game.sky.rocks;
+    for (i = 0; i < rocks.length; i++) {
+      var rx = rocks[i].x - cam.x, ry = rocks[i].y - cam.y;
+      if (rx < -20 || rx > W + 20 || ry < -20 || ry > H + 20) continue;
+      ctx.save();
+      ctx.translate(rx, ry);
+      ctx.rotate(rocks[i].spin);
+      ctx.beginPath();
+      ctx.moveTo(-rocks[i].r, -rocks[i].r * 0.4);
+      ctx.lineTo(-rocks[i].r * 0.3, -rocks[i].r);
+      ctx.lineTo(rocks[i].r * 0.8, -rocks[i].r * 0.5);
+      ctx.lineTo(rocks[i].r, rocks[i].r * 0.6);
+      ctx.lineTo(-rocks[i].r * 0.5, rocks[i].r * 0.9);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* Ember, the star: bright core, hot rim, slow corona flicker. */
+    var ex = ER.STAR.x - cam.x, ey = ER.STAR.y - cam.y;
+    var glow = ctx.createRadialGradient(ex, ey, 0, ex, ey, ER.STAR.radius * 3.2);
+    glow.addColorStop(0, "rgba(255,190,80,0.55)");
+    glow.addColorStop(0.45, "rgba(255,140,50,0.18)");
+    glow.addColorStop(1, "rgba(255,120,40,0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(ex, ey, ER.STAR.radius * 3.2, 0, 6.2832);
+    ctx.fill();
+    var core = ctx.createRadialGradient(ex, ey, 0, ex, ey, ER.STAR.radius);
+    core.addColorStop(0, "#fff8dc");
+    core.addColorStop(0.55, "#ffd27a");
+    core.addColorStop(1, "#ff8f2a");
+    ctx.fillStyle = core;
+    ctx.beginPath();
+    ctx.arc(ex, ey, ER.STAR.radius, 0, 6.2832);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,220,150,0.7)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(ex, ey, ER.STAR.radius + 3, 0, 6.2832);
+    ctx.stroke();
+    ctx.fillStyle = "#ffd9a0";
+    ctx.font = "bold 13px 'Courier New', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("EMBER", ex, ey + ER.STAR.radius + 24);
+
+    /* Planets, in orbit order, with their sites and labels. */
+    for (i = 0; i < ER.PLANETS.length; i++) {
+      ER.drawPlanet(ctx, game, ER.PLANETS[i], cam, t);
+    }
+
+    /* Halcyon Gate station. */
+    ER.drawStation(ctx, game, cam, t);
+
+    /* Waypoint marker. */
+    var ship = game.ship;
+    if (ship.waypoint) {
+      var wx = ship.waypoint.x - cam.x, wy = ship.waypoint.y - cam.y;
+      ctx.strokeStyle = "#6ee7ff";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(wx, wy, 10 + 3 * Math.sin(t * 4), 0, 6.2832);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(wx - 16, wy); ctx.lineTo(wx - 6, wy);
+      ctx.moveTo(wx + 6, wy); ctx.lineTo(wx + 16, wy);
+      ctx.moveTo(wx, wy - 16); ctx.lineTo(wx, wy - 6);
+      ctx.moveTo(wx, wy + 6); ctx.lineTo(wx, wy + 16);
+      ctx.stroke();
+    }
+
+    /* Scan pulse: an expanding ring from the last scan. */
+    if (game.scanPulse) {
+      var p = game.scanPulse;
+      var pr = p.r;
+      var pa = Math.max(0, 1 - pr / p.max);
+      ctx.strokeStyle = "rgba(110,231,255," + (0.85 * pa).toFixed(3) + ")";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(p.x - cam.x, p.y - cam.y, pr, 0, 6.2832);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(110,231,255," + (0.35 * pa).toFixed(3) + ")";
+      ctx.beginPath();
+      ctx.arc(p.x - cam.x, p.y - cam.y, pr * 0.72, 0, 6.2832);
+      ctx.stroke();
+    }
+
+    /* The ship, its exhaust, and its heading tick. */
+    ER.drawShip(ctx, game, cam, t);
+  };
+
+  ER.drawPlanet = function (ctx, game, planet, cam, t) {
+    var pos = ER.planetPos(planet, t);
+    var px = pos.x - cam.x, py = pos.y - cam.y;
+    var r = planet.size;
+    /* Orbit guide ring (faint), always drawn so the system reads as orbits. */
+    ctx.strokeStyle = "rgba(140,170,220,0.10)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(ER.STAR.x - cam.x, ER.STAR.y - cam.y, planet.orbit, 0, 6.2832);
+    ctx.stroke();
+
+    /* Ring for Sable, drawn behind and in front of the disc. */
+    if (planet.ring) {
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(-0.42);
+      ctx.strokeStyle = "rgba(240,200,140,0.55)";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.9, r * 0.5, 0, 0, 6.2832);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(240,200,140,0.28)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 2.15, r * 0.62, 0, 0, 6.2832);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    /* Disc with day/night shading and a band. */
+    var g = ctx.createRadialGradient(px - r * 0.35, py - r * 0.4, r * 0.1, px, py, r);
+    g.addColorStop(0, planet.light);
+    g.addColorStop(0.55, planet.color);
+    g.addColorStop(1, planet.dark);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, 6.2832);
+    ctx.fill();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, 6.2832);
+    ctx.clip();
+    ctx.fillStyle = planet.band;
+    ctx.globalAlpha = 0.45;
+    ctx.fillRect(px - r, py - r * 0.15, r * 2, r * 0.3);
+    ctx.fillRect(px - r, py + r * 0.45, r * 2, r * 0.18);
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = "#000000";
+    ctx.beginPath();
+    ctx.arc(px + r * 0.55, py + r * 0.45, r * 0.9, 0, 6.2832);
+    ctx.fill();
+    ctx.restore();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = planet.surveyed ? "#7dffa8" : "rgba(210,225,255,0.55)";
+    ctx.lineWidth = planet.surveyed ? 2.5 : 1.5;
+    ctx.beginPath();
+    ctx.arc(px, py, r + 2, 0, 6.2832);
+    ctx.stroke();
+
+    /* Name + kind label, with a surveyed tick. */
+    ctx.font = "bold 13px 'Courier New', monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = planet.surveyed ? "#7dffa8" : "#e8efff";
+    var label = planet.name + (planet.surveyed ? " ✓" : "");
+    ctx.fillText(label, px, py - r - 26);
+    ctx.font = "10px 'Courier New', monospace";
+    ctx.fillStyle = "#8fa3c8";
+    ctx.fillText(planet.kind.toUpperCase(), px, py - r - 12);
+
+    /* Sites: diamonds when revealed, hollow when hidden, filled green
+       once surveyed. Only revealed sites are drawn — the scan earns them. */
+    var j, s, sp, sx, sy;
+    for (j = 0; j < planet.sites.length; j++) {
+      s = planet.sites[j];
+      if (!s.revealed) continue;
+      sp = ER.sitePos(planet, s, t);
+      sx = sp.x - cam.x; sy = sp.y - cam.y;
+      var col = s.surveyed ? "#7dffa8" : "#ffd166";
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = s.surveyed ? col : "rgba(5,9,20,0.85)";
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.fillRect(-5, -5, 10, 10);
+      ctx.strokeRect(-5, -5, 10, 10);
+      ctx.restore();
+      ctx.font = "10px 'Courier New', monospace";
+      ctx.textAlign = "left";
+      ctx.fillStyle = col;
+      ctx.fillText(s.name.toUpperCase(), sx + 10, sy + 3);
+    }
+  };
+
+  ER.drawStation = function (ctx, game, cam, t) {
+    var sx = ER.STATION.x - cam.x, sy = ER.STATION.y - cam.y;
+    ctx.save();
+    ctx.translate(sx, sy);
+    /* Spinning ring. */
+    ctx.rotate(t * 0.25);
+    ctx.strokeStyle = "#9fb8e8";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 0, ER.STATION.radius, 0, 6.2832);
+    ctx.stroke();
+    ctx.fillStyle = "#c9d8f5";
+    var k;
+    for (k = 0; k < 6; k++) {
+      var a = (k / 6) * 6.2832;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * ER.STATION.radius, Math.sin(a) * ER.STATION.radius, 3.5, 0, 6.2832);
+      ctx.fill();
+    }
+    ctx.rotate(-t * 0.25);
+    /* Hub and dock arms. */
+    ctx.fillStyle = "#e8efff";
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, 6.2832);
+    ctx.fill();
+    ctx.fillStyle = "#ffb454";
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, 6.2832);
+    ctx.fill();
+    ctx.strokeStyle = "#9fb8e8";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-ER.STATION.radius - 14, 0);
+    ctx.lineTo(-ER.STATION.radius + 4, 0);
+    ctx.moveTo(ER.STATION.radius - 4, 0);
+    ctx.lineTo(ER.STATION.radius + 14, 0);
+    ctx.stroke();
+    ctx.restore();
+    /* Skip both labels while the Gate sits behind a HUD panel (top bar,
+       discovery log, star chart): the ring itself is covered there, so a
+       label would float orphaned — e.g. "HOME STATION" peeking out below
+       the log panel when the Gate is parked behind it. Panel rects mirror
+       hud.js; the station's world position is untouched. */
+    var occluded = sy < 63 ||
+      (sx > 12 && sx < 442 && sy > 564 && sy < 694) ||
+      (sx > 1060 && sx < 1268 && sy > 552 && sy < 708);
+    if (!occluded) {
+      ctx.font = "bold 12px 'Courier New', monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = game.worldsSurveyed >= 6 ? "#7dffa8" : "#e8efff";
+      ctx.fillText("HALCYON GATE", sx, sy - ER.STATION.radius - 12);
+      ctx.font = "10px 'Courier New', monospace";
+      ctx.fillStyle = "#8fa3c8";
+      ctx.fillText(game.worldsSurveyed >= 6 ? "DOCK HERE — SURVEY COMPLETE" : "HOME STATION", sx, sy + ER.STATION.radius + 18);
+    }
+  };
+
+  ER.drawShip = function (ctx, game, cam, t) {
+    var ship = game.ship;
+    var sx = ship.x - cam.x, sy = ship.y - cam.y;
+
+    /* Exhaust trail. */
+    var i, pt;
+    for (i = 0; i < ship.trail.length; i++) {
+      pt = ship.trail[i];
+      ctx.globalAlpha = Math.max(0, pt.life / pt.max) * 0.8;
+      ctx.fillStyle = "#ff9a3d";
+      ctx.beginPath();
+      ctx.arc(pt.x - cam.x, pt.y - cam.y, 2.5 + 2 * (pt.life / pt.max), 0, 6.2832);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    /* Engine flame while thrusting. */
+    if (ship.thrusting) {
+      var fl = 16 + 6 * Math.sin(t * 30);
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(ship.heading);
+      var fg = ctx.createLinearGradient(-14, 0, -14 - fl, 0);
+      fg.addColorStop(0, "rgba(255,220,140,0.95)");
+      fg.addColorStop(0.5, "rgba(255,140,50,0.7)");
+      fg.addColorStop(1, "rgba(255,90,30,0)");
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.moveTo(-13, -5);
+      ctx.lineTo(-14 - fl, 0);
+      ctx.lineTo(-13, 5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    /* Hull: a survey cutter — long nose, swept wings, amber stripe. */
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(ship.heading);
+    ctx.fillStyle = "#dfe9ff";
+    ctx.strokeStyle = "#5f7fb8";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(18, 0);
+    ctx.lineTo(-6, -11);
+    ctx.lineTo(-13, -13);
+    ctx.lineTo(-10, -4);
+    ctx.lineTo(-14, 0);
+    ctx.lineTo(-10, 4);
+    ctx.lineTo(-13, 13);
+    ctx.lineTo(-6, 11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffb454";
+    ctx.fillRect(-2, -2, 10, 4);
+    ctx.fillStyle = "#0b1428";
+    ctx.beginPath();
+    ctx.arc(8, 0, 3.2, 0, 6.2832);
+    ctx.fill();
+    ctx.restore();
+
+    /* Ship tag. */
+    ctx.font = "bold 11px 'Courier New', monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#e8efff";
+    ctx.fillText("MSV LUMEN", sx, sy - 24);
+
+    /* Speed readout under the ship. */
+    var sp = Math.sqrt(ship.vx * ship.vx + ship.vy * ship.vy);
+    ctx.font = "10px 'Courier New', monospace";
+    ctx.fillStyle = "#8fa3c8";
+    ctx.fillText(Math.round(sp) + " m/s", sx, sy + 30);
+  };
+})();
