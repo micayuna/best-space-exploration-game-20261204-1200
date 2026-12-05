@@ -264,6 +264,15 @@
     }
     var hit = ER.nearestSurveyableSite(game);
     if (hit) return "[F] SURVEY — " + hit.site.name.toUpperCase() + " (" + hit.planet.name + ")";
+    var an = ER.nearestAnomaly(game);
+    if (an) return "[F] INVESTIGATE — " + an.name + " (ANOMALY)";
+    var ore = ER.nearestOre(game);
+    if (ore) return "[F] MINE — ORE ROCK (+8 He-3)";
+    var dl = ER.nearestDerelict(game);
+    if (dl) return "[F] SALVAGE — " + dl.name;
+    var sd = ER.distance(ship.x, ship.y, ER.STATION.x, ER.STATION.y);
+    if (sd < 160 && (ship.fuel < 99 || ship.hull < 99)) return "HALCYON GATE — REFUEL + REPAIR";
+    if (ER.inScoopRange(game)) return "FUEL SCOOP — SKIMMING SABLE";
     var revealed = 0, i, j;
     for (i = 0; i < ER.PLANETS.length; i++) {
       for (j = 0; j < ER.PLANETS[i].sites.length; j++) {

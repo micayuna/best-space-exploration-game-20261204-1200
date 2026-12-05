@@ -137,13 +137,18 @@
   ER.spawnExhaust = function (ship) {
     var bx = ship.x - Math.cos(ship.heading) * 16;
     var by = ship.y - Math.sin(ship.heading) * 16;
-    ship.trail.push({
-      x: bx, y: by,
-      vx: -Math.cos(ship.heading) * 60 + (Math.random() - 0.5) * 30,
-      vy: -Math.sin(ship.heading) * 60 + (Math.random() - 0.5) * 30,
-      life: 0.45, max: 0.45
-    });
-    if (ship.trail.length > 40) ship.trail.shift();
+    var px = -Math.sin(ship.heading), py = Math.cos(ship.heading);
+    var j;
+    for (j = 0; j < 2; j++) {
+      var side = (j === 0 ? -5 : 5);
+      ship.trail.push({
+        x: bx + px * side, y: by + py * side,
+        vx: -Math.cos(ship.heading) * 60 + (Math.random() - 0.5) * 30,
+        vy: -Math.sin(ship.heading) * 60 + (Math.random() - 0.5) * 30,
+        life: 0.45, max: 0.45
+      });
+    }
+    if (ship.trail.length > 48) ship.trail.shift();
   };
 
   /* Asteroid collision: bounce off, lose hull, log it. */

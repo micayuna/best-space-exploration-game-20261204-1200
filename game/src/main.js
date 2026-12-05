@@ -83,8 +83,12 @@
       if (game.phase === "playing") {
         if (ER.canDock(game)) {
           ER.dockAtGate(game);
-        } else if (!ER.surveyNearest(game)) {
-          ER.addLog(game, "SCAN", "Nothing to survey here — get closer to a site.");
+        } else if (ER.surveyNearest(game)) {
+        } else if (ER.surveyAnomaly(game)) {
+        } else if (ER.mineNearest(game)) {
+        } else if (ER.lootNearest(game)) {
+        } else {
+          ER.addLog(game, "SCAN", "Nothing here — scan (E) to reveal sites.");
         }
       }
     }
@@ -137,6 +141,7 @@
     ER.checkAsteroids(game.ship, game.sky, game);
     ER.checkStar(game.ship, game);
     ER.refuelAtGate(game, dt);
+    ER.fuelScoop(game, dt);
     ER.checkStormDeadline(game);
     ER.checkShipEnd(game);
     game.cam = ER.cameraFor(game.ship);

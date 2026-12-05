@@ -20,11 +20,12 @@
     var t = game.time;
     var i, j;
 
-    /* Deep-space backdrop. */
+    /* Deep-space backdrop: violet-indigo, bright enough that the
+       nebulae read as colour, not black. */
     var bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#070b1a");
-    bg.addColorStop(0.55, "#050914");
-    bg.addColorStop(1, "#03040a");
+    bg.addColorStop(0, "#141b42");
+    bg.addColorStop(0.55, "#1c1348");
+    bg.addColorStop(1, "#0a1030");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
@@ -35,9 +36,9 @@
       var ny = neb[i].y * 0.55 - cam.y * 0.55;
       if (nx < -600 || nx > W + 600 || ny < -600 || ny > H + 600) continue;
       var hue = neb[i].hue;
-      var col = hue < 0.33 ? "70,90,190" : hue < 0.66 ? "120,70,170" : "40,120,130";
+      var col = hue < 0.25 ? "90,80,220" : hue < 0.5 ? "150,70,200" : hue < 0.75 ? "220,80,160" : "230,140,60";
       var ng = ctx.createRadialGradient(nx, ny, 0, nx, ny, neb[i].r);
-      ng.addColorStop(0, "rgba(" + col + ",0.20)");
+      ng.addColorStop(0, "rgba(" + col + ",0.34)");
       ng.addColorStop(1, "rgba(" + col + ",0)");
       ctx.fillStyle = ng;
       ctx.fillRect(nx - neb[i].r, ny - neb[i].r, neb[i].r * 2, neb[i].r * 2);
@@ -51,7 +52,7 @@
       if (sx < -4 || sx > W + 4 || sy < -4 || sy > H + 4) continue;
       var tw = 0.55 + 0.45 * Math.sin(t * 1.4 + st[i].tw);
       ctx.globalAlpha = tw;
-      ctx.fillStyle = st[i].warm ? "#ffe9c4" : "#cfe3ff";
+      ctx.fillStyle = st[i].c || (st[i].warm ? "#ffe9c4" : "#cfe3ff");
       ctx.beginPath();
       ctx.arc(sx, sy, st[i].r, 0, 6.2832);
       ctx.fill();
@@ -83,8 +84,7 @@
       ctx.fillText(z.name, zx, zy - z.r - 10);
     }
 
-    /* Asteroid belt. */
-    ctx.fillStyle = "#8d7d6b";
+    /* Asteroid belt: two-tone rocks, ore rocks glowing gold. */
     var rocks = game.sky.rocks;
     for (i = 0; i < rocks.length; i++) {
       var rx = rocks[i].x - cam.x, ry = rocks[i].y - cam.y;
@@ -92,6 +92,7 @@
       ctx.save();
       ctx.translate(rx, ry);
       ctx.rotate(rocks[i].spin);
+      ctx.fillStyle = rocks[i].ore && !rocks[i].mined ? "#ffd166" : "#9a8a76";
       ctx.beginPath();
       ctx.moveTo(-rocks[i].r, -rocks[i].r * 0.4);
       ctx.lineTo(-rocks[i].r * 0.3, -rocks[i].r);
@@ -100,7 +101,18 @@
       ctx.lineTo(-rocks[i].r * 0.5, rocks[i].r * 0.9);
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = rocks[i].ore && !rocks[i].mined
+        ? "rgba(255,220,130,0.9)" : "rgba(255,230,190,0.35)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
       ctx.restore();
+      if (rocks[i].ore && !rocks[i].mined) {
+        ctx.strokeStyle = "rgba(255,209,102,0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(rx, ry, rocks[i].r + 5, 0, 6.2832);
+        ctx.stroke();
+      }
     }
 
     /* Ember, the star: bright core, hot rim, slow corona flicker. */
@@ -139,6 +151,13 @@
     /* Halcyon Gate station. */
     ER.drawStation(ctx, game, cam, t);
 
+    /* The busy sky: beacons, wrecks, satellites, comets, anomalies. */
+    ER.drawBeacons(ctx, game, cam, t);
+    ER.drawDerelicts(ctx, game, cam, t);
+    ER.drawSatellites(ctx, game, cam, t);
+    ER.drawComets(ctx, game, cam, t);
+    ER.drawAnomalies(ctx, game, cam, t);
+
     /* Waypoint marker. */
     var ship = game.ship;
     if (ship.waypoint) {
@@ -174,6 +193,58 @@
 
     /* The ship, its exhaust, and its heading tick. */
     ER.drawShip(ctx, game, cam, t);
+  };
+
+  /* Surface detail per world, seeded by orbit so it never moves. */
+  ER.drawPlanetDetail = function (ctx, planet, px, py, r) {
+    var drng = ER.mulberry32(planet.orbit * 7 + 13);
+    var di, fx, fy;
+    if (planet.detail === "craters") {
+      ctx.fillStyle = "rgba(60,15,5,0.55)";
+      for (di = 0; di < 7; di++) {
+        fx = px - r + drng() * 2 * r;
+        fy = py - r + drng() * 2 * r;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 3 + drng() * 6, 0, 6.2832);
+        ctx.fill();
+      }
+    } else if (planet.detail === "dunes" || planet.detail === "waves") {
+      ctx.strokeStyle = planet.detail === "dunes"
+        ? "rgba(255,220,140,0.5)" : "rgba(160,230,255,0.55)";
+      ctx.lineWidth = 2;
+      for (di = 0; di < 4; di++) {
+        ctx.beginPath();
+        ctx.arc(px, py - r * 0.5 + di * r * 0.35, r * (0.5 + drng() * 0.4),
+          0.3 + drng(), 2.4 + drng());
+        ctx.stroke();
+      }
+    } else if (planet.detail === "cracks") {
+      ctx.strokeStyle = "rgba(255,255,255,0.55)";
+      ctx.lineWidth = 1.5;
+      for (di = 0; di < 5; di++) {
+        fx = px - r + drng() * 2 * r;
+        fy = py - r * 0.6 + drng() * r;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy);
+        ctx.lineTo(fx + 14 + drng() * 12, fy + 8);
+        ctx.lineTo(fx + 28 + drng() * 12, fy + 2);
+        ctx.stroke();
+      }
+    } else if (planet.detail === "glow") {
+      ctx.strokeStyle = "rgba(200,160,255,0.5)";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(px, py, r + 5, 0, 6.2832);
+      ctx.stroke();
+      ctx.fillStyle = "rgba(230,210,255,0.8)";
+      for (di = 0; di < 4; di++) {
+        fx = px - r + drng() * 2 * r;
+        fy = py - r + drng() * 2 * r;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 2.5, 0, 6.2832);
+        ctx.fill();
+      }
+    }
   };
 
   ER.drawPlanet = function (ctx, game, planet, cam, t) {
@@ -227,6 +298,8 @@
     ctx.beginPath();
     ctx.arc(px + r * 0.55, py + r * 0.45, r * 0.9, 0, 6.2832);
     ctx.fill();
+    ctx.globalAlpha = 1;
+    ER.drawPlanetDetail(ctx, planet, px, py, r);
     ctx.restore();
     ctx.globalAlpha = 1;
     ctx.strokeStyle = planet.surveyed ? "#7dffa8" : "rgba(210,225,255,0.55)";
@@ -272,6 +345,14 @@
 
   ER.drawStation = function (ctx, game, cam, t) {
     var sx = ER.STATION.x - cam.x, sy = ER.STATION.y - cam.y;
+    /* Soft halo so the Gate reads from far away. */
+    var sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, 95);
+    sg.addColorStop(0, "rgba(160,200,255,0.20)");
+    sg.addColorStop(1, "rgba(160,200,255,0)");
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 95, 0, 6.2832);
+    ctx.fill();
     ctx.save();
     ctx.translate(sx, sy);
     /* Spinning ring. */
@@ -307,6 +388,14 @@
     ctx.moveTo(ER.STATION.radius - 4, 0);
     ctx.lineTo(ER.STATION.radius + 14, 0);
     ctx.stroke();
+    /* Service radius: faint green dashed ring — fuel + hull here. */
+    ctx.strokeStyle = "rgba(125,255,168,0.30)";
+    ctx.setLineDash([6, 8]);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 160, 0, 6.2832);
+    ctx.stroke();
+    ctx.setLineDash([]);
     ctx.restore();
     /* Skip both labels while the Gate sits behind a HUD panel (top bar,
        discovery log, star chart): the ring itself is covered there, so a
@@ -327,6 +416,147 @@
     }
   };
 
+  /* Nav beacons: small cyan diamonds with a pulsing ring. */
+  ER.drawBeacons = function (ctx, game, cam, t) {
+    var i, b, bx, by;
+    for (i = 0; i < ER.BEACONS.length; i++) {
+      b = ER.BEACONS[i];
+      bx = b.x - cam.x; by = b.y - cam.y;
+      if (bx < -20 || bx > W + 20 || by < -20 || by > H + 20) continue;
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = "rgba(110,231,255,0.9)";
+      ctx.fillRect(-3, -3, 6, 6);
+      ctx.restore();
+      ctx.strokeStyle = "rgba(110,231,255,0.35)";
+      ctx.beginPath();
+      ctx.arc(bx, by, 9 + 2 * Math.sin(t * 2 + i), 0, 6.2832);
+      ctx.stroke();
+    }
+  };
+
+  /* Derelict wrecks: dark hulls with a blinking amber light. */
+  ER.drawDerelicts = function (ctx, game, cam, t) {
+    var i, d, dx, dy;
+    for (i = 0; i < ER.DERELICTS.length; i++) {
+      d = ER.DERELICTS[i];
+      dx = d.x - cam.x; dy = d.y - cam.y;
+      if (dx < -80 || dx > W + 80 || dy < -80 || dy > H + 80) continue;
+      ctx.save();
+      ctx.translate(dx, dy);
+      ctx.rotate(i * 1.3 + 0.4);
+      ctx.fillStyle = "#3a4152";
+      ctx.fillRect(-26, -6, 52, 12);
+      ctx.fillStyle = "#232936";
+      ctx.fillRect(8, -12, 14, 6);
+      ctx.strokeStyle = "#8fa3c8";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(-26.5, -6.5, 52, 12);
+      ctx.restore();
+      if (!d.looted && Math.sin(t * 3 + i) > 0) {
+        ctx.fillStyle = "#ffb454";
+        ctx.beginPath();
+        ctx.arc(dx, dy - 10, 3, 0, 6.2832);
+        ctx.fill();
+      }
+      ctx.font = "bold 10px 'Courier New', monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = d.looted ? "#7dffa8" : "#ffb454";
+      var dLbl = d.looted ? "SALVAGED ✓" : "DERELICT — " + d.name;
+      var dLw = ctx.measureText(dLbl).width;
+      ctx.fillText(dLbl, Math.max(dLw / 2 + 4, Math.min(ctx.canvas.width - dLw / 2 - 4, dx)), Math.max(72, dy + 30));
+    }
+  };
+
+  /* Satellites circling three worlds: body plus solar panels. */
+  ER.drawSatellites = function (ctx, game, cam, t) {
+    var i, s, p, pos, sx, sy, a;
+    for (i = 0; i < ER.SATELLITES.length; i++) {
+      s = ER.SATELLITES[i];
+      p = ER.PLANETS[s.pi];
+      pos = ER.planetPos(p, t);
+      a = s.angle + s.speed * t;
+      sx = pos.x + Math.cos(a) * s.orbit - cam.x;
+      sy = pos.y + Math.sin(a) * s.orbit - cam.y;
+      if (sx < -40 || sx > W + 40 || sy < -40 || sy > H + 40) continue;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(a + 1.57);
+      ctx.fillStyle = "#c9d8f5";
+      ctx.fillRect(-4, -3, 8, 6);
+      ctx.fillStyle = "#3f6fd4";
+      ctx.fillRect(-16, -2, 10, 4);
+      ctx.fillRect(6, -2, 10, 4);
+      ctx.restore();
+      ctx.fillStyle = "#8fa3c8";
+      ctx.font = "9px 'Courier New', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("SAT", sx, sy + 18);
+    }
+  };
+
+  /* Comets: bright head, long fading tail behind the motion. */
+  ER.drawComets = function (ctx, game, cam, t) {
+    var i, c, a, cx, cy, vx, vy, vl, tx, ty, g;
+    for (i = 0; i < ER.COMETS.length; i++) {
+      c = ER.COMETS[i];
+      a = c.a + c.speed * t;
+      cx = Math.cos(a) * c.d - cam.x;
+      cy = Math.sin(a) * c.d * 0.6 - cam.y;
+      if (cx < -260 || cx > W + 260 || cy < -260 || cy > H + 260) continue;
+      vx = -Math.sin(a); vy = Math.cos(a) * 0.6;
+      vl = Math.sqrt(vx * vx + vy * vy);
+      tx = cx - (vx / vl) * 150;
+      ty = cy - (vy / vl) * 150;
+      g = ctx.createLinearGradient(cx, cy, tx, ty);
+      g.addColorStop(0, c.color);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.fillStyle = c.color;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 8, 0, 6.2832);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4, 0, 6.2832);
+      ctx.fill();
+    }
+  };
+
+  /* Anomalies: pulsing magenta diamonds once the scan reveals them. */
+  ER.drawAnomalies = function (ctx, game, cam, t) {
+    var i, an, ax, ay, pulse;
+    for (i = 0; i < ER.ANOMALIES.length; i++) {
+      an = ER.ANOMALIES[i];
+      if (!an.revealed) continue;
+      ax = an.x - cam.x; ay = an.y - cam.y;
+      if (ax < -60 || ax > W + 60 || ay < -60 || ay > H + 60) continue;
+      pulse = 18 + 4 * Math.sin(t * 2 + i);
+      ctx.save();
+      ctx.translate(ax, ay);
+      ctx.rotate(Math.PI / 4);
+      ctx.strokeStyle = an.surveyed ? "#7dffa8" : "#e06fff";
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(-pulse / 2, -pulse / 2, pulse, pulse);
+      ctx.restore();
+      ctx.fillStyle = an.surveyed ? "#7dffa8" : "#e06fff";
+      ctx.beginPath();
+      ctx.arc(ax, ay, 3, 0, 6.2832);
+      ctx.fill();
+      ctx.font = "bold 10px 'Courier New', monospace";
+      ctx.textAlign = "center";
+      var aLbl = an.surveyed ? "ANOMALY ✓" : "ANOMALY — " + an.name;
+      var aLw = ctx.measureText(aLbl).width;
+      ctx.fillText(aLbl, Math.max(aLw / 2 + 4, Math.min(ctx.canvas.width - aLw / 2 - 4, ax)), Math.max(72, ay - pulse));
+    }
+  };
+
   ER.drawShip = function (ctx, game, cam, t) {
     var ship = game.ship;
     var sx = ship.x - cam.x, sy = ship.y - cam.y;
@@ -343,30 +573,51 @@
     }
     ctx.globalAlpha = 1;
 
-    /* Engine flame while thrusting. */
+    /* Engine glow pods: always lit, so the ship reads even adrift. */
+    var eg;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(ship.heading);
+    ctx.scale(1.55, 1.55);
+    eg = ctx.createRadialGradient(-14, -7, 0, -14, -7, 9);
+    eg.addColorStop(0, "rgba(255,170,60,0.85)");
+    eg.addColorStop(1, "rgba(255,170,60,0)");
+    ctx.fillStyle = eg;
+    ctx.beginPath(); ctx.arc(-14, -7, 9, 0, 6.2832); ctx.fill();
+    eg = ctx.createRadialGradient(-14, 7, 0, -14, 7, 9);
+    eg.addColorStop(0, "rgba(255,170,60,0.85)");
+    eg.addColorStop(1, "rgba(255,170,60,0)");
+    ctx.fillStyle = eg;
+    ctx.beginPath(); ctx.arc(-14, 7, 9, 0, 6.2832); ctx.fill();
+    ctx.restore();
+
+    /* Engine flame while thrusting: long, bright, flickering. */
     if (ship.thrusting) {
-      var fl = 16 + 6 * Math.sin(t * 30);
+      var fl = 26 + 9 * Math.sin(t * 30);
       ctx.save();
       ctx.translate(sx, sy);
       ctx.rotate(ship.heading);
+      ctx.scale(1.55, 1.55);
       var fg = ctx.createLinearGradient(-14, 0, -14 - fl, 0);
-      fg.addColorStop(0, "rgba(255,220,140,0.95)");
-      fg.addColorStop(0.5, "rgba(255,140,50,0.7)");
+      fg.addColorStop(0, "rgba(255,230,160,0.95)");
+      fg.addColorStop(0.5, "rgba(255,140,50,0.8)");
       fg.addColorStop(1, "rgba(255,90,30,0)");
       ctx.fillStyle = fg;
       ctx.beginPath();
-      ctx.moveTo(-13, -5);
+      ctx.moveTo(-13, -6);
       ctx.lineTo(-14 - fl, 0);
-      ctx.lineTo(-13, 5);
+      ctx.lineTo(-13, 6);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
     }
 
-    /* Hull: a survey cutter — long nose, swept wings, amber stripe. */
+    /* Hull: a survey cutter, drawn large — long nose, swept wings,
+       amber stripe, cyan canopy, blinking wingtip lights. */
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(ship.heading);
+    ctx.scale(1.55, 1.55);
     ctx.fillStyle = "#dfe9ff";
     ctx.strokeStyle = "#5f7fb8";
     ctx.lineWidth = 1.5;
@@ -384,9 +635,20 @@
     ctx.stroke();
     ctx.fillStyle = "#ffb454";
     ctx.fillRect(-2, -2, 10, 4);
-    ctx.fillStyle = "#0b1428";
+    ctx.fillStyle = "#7dd8ff";
     ctx.beginPath();
-    ctx.arc(8, 0, 3.2, 0, 6.2832);
+    ctx.arc(8, 0, 3.4, 0, 6.2832);
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(9, -1, 1.2, 0, 6.2832);
+    ctx.fill();
+    ctx.fillStyle = Math.sin(t * 4) > 0 ? "#ff5d5d" : "#7dffa8";
+    ctx.beginPath();
+    ctx.arc(-12, -12, 1.8, 0, 6.2832);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(-12, 12, 1.8, 0, 6.2832);
     ctx.fill();
     ctx.restore();
 
@@ -394,12 +656,12 @@
     ctx.font = "bold 11px 'Courier New', monospace";
     ctx.textAlign = "center";
     ctx.fillStyle = "#e8efff";
-    ctx.fillText("MSV LUMEN", sx, sy - 24);
+    ctx.fillText("MSV LUMEN", sx, sy - 38);
 
     /* Speed readout under the ship. */
     var sp = Math.sqrt(ship.vx * ship.vx + ship.vy * ship.vy);
     ctx.font = "10px 'Courier New', monospace";
     ctx.fillStyle = "#8fa3c8";
-    ctx.fillText(Math.round(sp) + " m/s", sx, sy + 30);
+    ctx.fillText(Math.round(sp) + " m/s", sx, sy + 40);
   };
 })();

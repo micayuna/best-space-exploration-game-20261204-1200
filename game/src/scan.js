@@ -42,6 +42,15 @@
         }
       }
     }
+    var ai, an;
+    for (ai = 0; ai < ER.ANOMALIES.length; ai++) {
+      an = ER.ANOMALIES[ai];
+      if (!an.revealed && ER.distance(ship.x, ship.y, an.x, an.y) <= ER.SCAN_RANGE) {
+        an.revealed = true;
+        found++;
+        ER.addLog(game, "SCAN", an.name + " anomaly detected — investigate it.");
+      }
+    }
     if (found === 0) {
       ER.addLog(game, "SCAN", "Scan clear — no new sites in range.");
     } else {
@@ -68,6 +77,52 @@
       }
     }
     return best;
+  };
+
+  /* Nearest revealed anomaly in investigate range, if any. */
+  ER.nearestAnomaly = function (game) {
+    var best = null, bestD = ER.SURVEY_RANGE;
+    var i, an, d;
+    for (i = 0; i < ER.ANOMALIES.length; i++) {
+      an = ER.ANOMALIES[i];
+      if (!an.revealed || an.surveyed) continue;
+      d = ER.distance(game.ship.x, game.ship.y, an.x, an.y);
+      if (d < bestD) { bestD = d; best = an; }
+    }
+    return best;
+  };
+
+  /* Nearest unmined ore rock in mining range, if any. */
+  ER.nearestOre = function (game) {
+    var best = null, bestD = 95;
+    var i, r, d;
+    for (i = 0; i < game.sky.rocks.length; i++) {
+      r = game.sky.rocks[i];
+      if (!r.ore || r.mined) continue;
+      d = ER.distance(game.ship.x, game.ship.y, r.x, r.y);
+      if (d < bestD) { bestD = d; best = r; }
+    }
+    return best;
+  };
+
+  /* Nearest unlooted derelict in salvage range, if any. */
+  ER.nearestDerelict = function (game) {
+    var best = null, bestD = 130;
+    var i, d, dd;
+    for (i = 0; i < ER.DERELICTS.length; i++) {
+      d = ER.DERELICTS[i];
+      if (d.looted) continue;
+      dd = ER.distance(game.ship.x, game.ship.y, d.x, d.y);
+      if (dd < bestD) { bestD = dd; best = d; }
+    }
+    return best;
+  };
+
+  /* Is the ship close enough to Sable to scoop fuel? */
+  ER.inScoopRange = function (game) {
+    var p = ER.PLANETS[4];
+    var pos = ER.planetPos(p, game.time);
+    return ER.distance(game.ship.x, game.ship.y, pos.x, pos.y) < p.size + 150;
   };
 
   /* Survey the nearest site in range. Awards its resource, marks its
@@ -99,6 +154,73 @@
     };
     ER.playSound("discovery");
     return true;
+  };
+
+  /* Investigate a revealed anomaly up close. Awards its resource and
+     writes its story into the log. */
+  ER.surveyAnomaly = function (game) {
+    var an = ER.nearestAnomaly(game);
+    if (!an) return false;
+    an.surveyed = true;
+    var res = ER.RESOURCES[an.res];
+    game.resources[an.res] += an.amt;
+    game.discoveries++;
+    game.score += 150 + an.amt * res.value;
+    ER.addLog(game, "FIND",
+      "ANOMALY — " + an.name + ": +" + an.amt + " " + res.label + ".");
+    ER.addLog(game, "NOTE", an.note);
+    game.toast = {
+      text: "ANOMALY LOGGED — " + an.name,
+      sub: "+" + an.amt + " " + res.label,
+      until: game.time + 3.2
+    };
+    ER.playSound("discovery");
+    return true;
+  };
+
+  /* Mine a golden ore rock: +8 He-3, once per rock. */
+  ER.mineNearest = function (game) {
+    var r = ER.nearestOre(game);
+    if (!r) return false;
+    r.mined = true;
+    game.resources.he3 += 8;
+    game.score += 80;
+    ER.addLog(game, "MINED", "Ore rock: +8 He-3.");
+    game.toast = { text: "ORE MINED — +8 He-3", sub: "He-3 to cargo", until: game.time + 2.4 };
+    ER.playSound("discovery");
+    return true;
+  };
+
+  /* Salvage a derelict wreck: take its cargo, once per wreck. */
+  ER.lootNearest = function (game) {
+    var d = ER.nearestDerelict(game);
+    if (!d) return false;
+    d.looted = true;
+    var res = ER.RESOURCES[d.res];
+    game.resources[d.res] += d.amt;
+    game.score += 120;
+    ER.addLog(game, "FIND", "SALVAGE — " + d.name + ": +" + d.amt + " " + res.label + ".");
+    ER.addLog(game, "NOTE", d.note);
+    game.toast = {
+      text: "SALVAGE — " + d.name,
+      sub: "+" + d.amt + " " + res.label,
+      until: game.time + 3.2
+    };
+    ER.playSound("discovery");
+    return true;
+  };
+
+  /* Fuel scoop: skimming Sable's atmosphere refills the tanks. */
+  ER.fuelScoop = function (game, dt) {
+    if (!ER.inScoopRange(game)) return;
+    var before = game.ship.fuel;
+    game.ship.fuel = Math.min(100, game.ship.fuel + 7 * dt);
+    if (before < 99 && game.ship.fuel >= 99) {
+      ER.addLog(game, "SCOOP", "Tanks full — fuel scooped at Sable.");
+    } else if (before < 50 && game.time - (game.lastScoopAt || -99) > 20) {
+      game.lastScoopAt = game.time;
+      ER.addLog(game, "SCOOP", "Skimming Sable — fuel rising.");
+    }
   };
 
   /* Can the ship dock at Halcyon Gate right now? Only once the survey
@@ -154,11 +276,20 @@
     }
   };
 
-  /* Refuel trickle while parked at the Gate: the station shares its tanks. */
+  /* Service at the Gate: the station shares its tanks and its repair
+     bay — fuel and hull both recover while parked close. */
   ER.refuelAtGate = function (game, dt) {
     var d = ER.distance(game.ship.x, game.ship.y, ER.STATION.x, ER.STATION.y);
     if (d < 160) {
+      var needy = game.ship.fuel < 99 || game.ship.hull < 99;
       game.ship.fuel = Math.min(100, game.ship.fuel + 9 * dt);
+      game.ship.hull = Math.min(100, game.ship.hull + 6 * dt);
+      if (needy && !game.inServiceRange) {
+        ER.addLog(game, "GATE", "Halcyon Gate servicing: fuel + hull.");
+      }
+      game.inServiceRange = true;
+    } else {
+      game.inServiceRange = false;
     }
   };
 })();

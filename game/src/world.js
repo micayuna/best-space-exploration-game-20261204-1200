@@ -101,9 +101,30 @@
     }
   ];
 
+  /* Bright identity palette (round-2 rework): every world gets one loud,
+     unmistakable colour, so the six read apart even in a small shot. */
+  (function () {
+    var pal = {
+      cinder: { color: "#e8542f", dark: "#7a1e08", light: "#ffb347", band: "#ff7a3c", detail: "craters" },
+      veyl: { color: "#f2b234", dark: "#8a5a10", light: "#ffe08a", band: "#d98f1f", detail: "dunes" },
+      thessa: { color: "#1fa8e0", dark: "#0a4d75", light: "#8fe8ff", band: "#35c4f0", detail: "waves" },
+      korr: { color: "#cfeeff", dark: "#6fa8c8", light: "#ffffff", band: "#9fd8f0", detail: "cracks" },
+      sable: { color: "#f0a832", dark: "#8a5410", light: "#ffd98a", band: "#d98f2b", detail: "bands" },
+      nyx: { color: "#8a5cf0", dark: "#3a2070", light: "#c9a6ff", band: "#6a3fd0", detail: "glow" }
+    };
+    var i, p, q;
+    for (i = 0; i < ER.PLANETS.length; i++) {
+      p = ER.PLANETS[i];
+      q = pal[p.id];
+      if (!q) continue;
+      p.color = q.color; p.dark = q.dark; p.light = q.light;
+      p.band = q.band; p.detail = q.detail;
+    }
+  })();
+
   /* Asteroid belt between Korr and Sable. Rocks are seeded, never random
      at draw time, so the belt looks identical in every screenshot. */
-  ER.BELT = { inner: 1780, outer: 1920, count: 110 };
+  ER.BELT = { inner: 1780, outer: 1920, count: 220 };
 
   /* Ion storms: drifting inside one drains fuel fast and rattles the hull. */
   ER.ION_ZONES = [
@@ -111,22 +132,60 @@
     { x: 1480, y: -1080, r: 180, name: "ION STORM" }
   ];
 
+  /* Derelict wrecks: fly close and press F to salvage their cargo. */
+  ER.DERELICTS = [
+    { x: -1560, y: 1080, name: "DERELICT HAULER", res: "relic", amt: 1, note: "A hauler, crew gone, cargo intact." },
+    { x: 1250, y: -950, name: "DERELICT SURVEYOR", res: "xeno", amt: 5, note: "A surveyor that saw too much." },
+    { x: 620, y: -1420, name: "DERELICT SHUTTLE", res: "he3", amt: 12, note: "A shuttle, tanks still half full." },
+    { x: 1750, y: 620, name: "DERELICT PROBE", res: "xeno", amt: 5, note: "A probe, still warm, still talking." }
+  ];
+
+  /* Anomalies: strange signals. Scan (E) to reveal, fly close and
+     press F to investigate. */
+  ER.ANOMALIES = [
+    { x: -1850, y: 560, name: "WHISPER SIGNAL", res: "xeno", amt: 4, note: "A signal that answers in your own voice." },
+    { x: 1150, y: -700, name: "GRAVITY LENS", res: "xeno", amt: 4, note: "Light bends here for no reason at all." },
+    { x: 1000, y: 1100, name: "DEAD RELAY", res: "relic", amt: 1, note: "An old relay, still warm, still talking." }
+  ];
+
+  /* Comets: bright heads, long tails, always moving. */
+  ER.COMETS = [
+    { a: -2.45, d: 2300, speed: 0.02, color: "#8fe8ff" },
+    { a: -3.14, d: 1900, speed: 0.015, color: "#ffb3d9" }
+  ];
+
+  /* Satellites riding three of the worlds. pi = planet index. */
+  ER.SATELLITES = [
+    { pi: 2, orbit: 120, speed: 0.3, angle: 2.0 },
+    { pi: 4, orbit: 150, speed: 0.25, angle: 0.5 },
+    { pi: 3, orbit: 110, speed: 0.35, angle: 4.0 }
+  ];
+
+  /* Nav beacons: small cyan diamonds that fill the empty dark. */
+  ER.BEACONS = [
+    { x: -2400, y: 700 }, { x: -1700, y: 1050 }, { x: 900, y: -600 },
+    { x: -800, y: -1200 }, { x: 300, y: 1500 }, { x: 1500, y: 1300 },
+    { x: -2600, y: -500 }, { x: 600, y: 900 }
+  ];
+
   /* Build the fixed sky for one seed: starfield, nebula blobs, belt rocks. */
   ER.buildSky = function (seed) {
     var rng = mulberry32(seed);
     var stars = [];
     var i;
-    for (i = 0; i < 260; i++) {
+    var tints = ["#cfe3ff", "#ffe9c4", "#ffc4e8", "#aef7ff", "#ffe08a"];
+    for (i = 0; i < 520; i++) {
       stars.push({
         x: (rng() * 2 - 1) * 3200,
         y: (rng() * 2 - 1) * 3200,
-        r: 0.6 + rng() * 1.7,
+        r: 0.6 + rng() * 1.9,
         tw: rng() * 6.28,
-        warm: rng() < 0.25
+        warm: rng() < 0.25,
+        c: tints[Math.floor(rng() * tints.length)]
       });
     }
     var nebulae = [];
-    for (i = 0; i < 9; i++) {
+    for (i = 0; i < 14; i++) {
       nebulae.push({
         x: (rng() * 2 - 1) * 2800,
         y: (rng() * 2 - 1) * 2800,
@@ -141,9 +200,20 @@
       rocks.push({
         x: Math.cos(a) * d,
         y: Math.sin(a) * d,
-        r: 3 + rng() * 9,
-        spin: rng() * 6.28
+        r: 4 + rng() * 11,
+        spin: rng() * 6.28,
+        ore: i % 15 === 0,
+        mined: false
       });
+    }
+    /* Fresh run: anomalies unrevealed, derelicts unlooted. */
+    var k;
+    for (k = 0; k < ER.ANOMALIES.length; k++) {
+      ER.ANOMALIES[k].revealed = false;
+      ER.ANOMALIES[k].surveyed = false;
+    }
+    for (k = 0; k < ER.DERELICTS.length; k++) {
+      ER.DERELICTS[k].looted = false;
     }
     return { stars: stars, nebulae: nebulae, rocks: rocks };
   };

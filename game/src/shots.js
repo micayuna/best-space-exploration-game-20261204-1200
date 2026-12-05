@@ -37,6 +37,17 @@
     }
   }
 
+  function revealAnomaly(name, surveyed) {
+    var i, an;
+    for (i = 0; i < ER.ANOMALIES.length; i++) {
+      an = ER.ANOMALIES[i];
+      if (an.name === name) {
+        an.revealed = true;
+        an.surveyed = !!surveyed;
+      }
+    }
+  }
+
   function placeShipNear(game, planetId, dx, dy, heading) {
     var p = null, i;
     for (i = 0; i < ER.PLANETS.length; i++) {
@@ -77,11 +88,15 @@
       { x: game.ship.x - 70, y: game.ship.y + 26, vx: 0, vy: 0, life: 0.18, max: 0.45 }
     ];
     game.scanPulse = { x: game.ship.x, y: game.ship.y, r: 260, max: ER.SCAN_RANGE };
+    revealAnomaly("WHISPER SIGNAL", false);
     logAt(game, "11:58", "SCAN", "CINDER — Ashen Flats revealed (He-3).");
     logAt(game, "11:41", "FIND", "CINDER — Ashen Flats: +14 He-3 [WORLD 1/6]");
     logAt(game, "10:52", "FIND", "VEYL — Glass Dunes: +12 H2O ICE [WORLD 2/6]");
     logAt(game, "09:20", "FIND", "THESSA — Coral Shelf: +16 H2O ICE [WORLD 3/6]");
     logAt(game, "07:46", "SCAN", "SABLE — Ring Shards revealed (He-3).");
+    logAt(game, "07:46", "SCAN", "WHISPER SIGNAL anomaly detected.");
+    logAt(game, "07:44", "HULL", "Asteroid strike — hull 88%.");
+    logAt(game, "07:42", "MINED", "Ore rock: +8 He-3.");
     game.cam = ER.cameraFor(game.ship);
   }
 
@@ -109,9 +124,11 @@
     game.ship.vy = -4;
     game.ship.heading = 0.5;
     game.scanPulse = { x: game.ship.x, y: game.ship.y, r: 180, max: ER.SCAN_RANGE };
+    revealAnomaly("GRAVITY LENS", false);
     logAt(game, "11:41", "FIND", "CINDER — Ashen Flats: +14 He-3 [WORLD 1/6]");
     logAt(game, "09:44", "SCAN", "THESSA — Coral Shelf revealed (H2O ICE).");
     logAt(game, "09:30", "SCAN", "THESSA — Sunken Archive revealed (RELIC).");
+    logAt(game, "09:30", "SCAN", "GRAVITY LENS anomaly detected.");
     game.cam = ER.cameraFor(game.ship);
   }
 
@@ -144,10 +161,12 @@
       sub: "+1 RELIC  ·  THESSA surveyed 2/6",
       until: game.time + 2.4
     };
+    revealAnomaly("DEAD RELAY", false);
     logAt(game, "09:20", "FIND", "THESSA — Coral Shelf: +16 H2O ICE");
     logAt(game, "07:02", "FIND", "THESSA — Sunken Archive: +1 RELIC [WORLD 2/6]");
     logAt(game, "07:02", "NOTE", "A vault under the waves. It hums.");
     logAt(game, "07:00", "SCAN", "THESSA — Kelp Gyre revealed (XENO).");
+    logAt(game, "07:00", "SCAN", "DEAD RELAY anomaly detected.");
     game.cam = ER.cameraFor(game.ship);
   }
 
