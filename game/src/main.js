@@ -31,6 +31,11 @@
       ship: ER.createShip(),
       cam: { x: 0, y: 0 },
       resources: { he3: 0, ice: 0, xeno: 0, relic: 0 },
+      credits: 0,
+      contracts: ER.CONTRACTS.map(function (c) {
+        return { id: c.id, title: c.title, res: c.res, amt: c.amt,
+          text: c.text, reward: c.reward, done: false };
+      }),
       worldsSurveyed: 0,
       discoveries: 0,
       score: 0,
@@ -40,6 +45,7 @@
       toast: null,
       scanPulse: null,
       lastScanAt: -99,
+      lastPulseAt: -99,
       lastHitAt: -99,
       stormWarned: false,
       inIonStorm: false,
@@ -78,6 +84,9 @@
     }
     if (ev.code === "KeyE" || ev.code === "Space") {
       if (game.phase === "playing") ER.fireScan(game);
+    }
+    if (ev.code === "KeyQ") {
+      if (game.phase === "playing") ER.fireDeepPulse(game);
     }
     if (ev.code === "KeyF") {
       if (game.phase === "playing") {
@@ -141,6 +150,7 @@
     ER.checkAsteroids(game.ship, game.sky, game);
     ER.checkStar(game.ship, game);
     ER.refuelAtGate(game, dt);
+    ER.deliverContracts(game);
     ER.fuelScoop(game, dt);
     ER.checkStormDeadline(game);
     ER.checkShipEnd(game);

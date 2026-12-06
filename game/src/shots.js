@@ -90,20 +90,24 @@
     game.scanPulse = { x: game.ship.x, y: game.ship.y, r: 260, max: ER.SCAN_RANGE };
     revealAnomaly("WHISPER SIGNAL", false);
     logAt(game, "11:58", "SCAN", "CINDER — Ashen Flats revealed (He-3).");
-    logAt(game, "11:41", "FIND", "CINDER — Ashen Flats: +14 He-3 [WORLD 1/6]");
-    logAt(game, "10:52", "FIND", "VEYL — Glass Dunes: +12 H2O ICE [WORLD 2/6]");
-    logAt(game, "09:20", "FIND", "THESSA — Coral Shelf: +16 H2O ICE [WORLD 3/6]");
+    logAt(game, "11:41", "FIND", "The Furnace Hymn (CINDER): +14 He-3");
+    logAt(game, "11:41", "NOTE", "Basalt glass, still warm from the first fire.");
+    logAt(game, "10:52", "FIND", "The Green Glass Road (VEYL): +12 H2O ICE");
+    logAt(game, "10:52", "NOTE", "Dunes of fused sand, green as bottle glass.");
+    logAt(game, "09:20", "FIND", "The Dusk Garden (THESSA): +16 H2O ICE");
+    logAt(game, "09:20", "NOTE", "Coral the colour of dusk. Something gardens.");
+    logAt(game, "07:50", "CONTRACT", "HE-3 RUN 32/40 — deliver at Halcyon Gate.");
     logAt(game, "07:46", "SCAN", "SABLE — Ring Shards revealed (He-3).");
     logAt(game, "07:46", "SCAN", "WHISPER SIGNAL anomaly detected.");
     logAt(game, "07:44", "HULL", "Asteroid strike — hull 88%.");
-    logAt(game, "07:42", "MINED", "Ore rock: +8 He-3.");
     game.cam = ER.cameraFor(game.ship);
   }
 
-  /* Survey: parked at Thessa's Coral Shelf, scan just fired, the survey
-     prompt waiting for the F key. */
+  /* Sector map: the whole Ember system on one chart — all six worlds
+     with their story names, orbits, wrecks and anomalies at once. */
   function shotSurvey(game) {
     game.time = 150; /* T-09:30. */
+    game.sectorMap = true;
     markWorld(game, "cinder", true);
     revealSite("cinder", "Ashen Flats", true);
     revealSite("thessa", "Coral Shelf", false);
@@ -114,21 +118,17 @@
     game.score = 200 + 150 + 14 * 10 + 25;
     game.ship.fuel = 82;
     game.ship.hull = 96;
-    /* Ship sits just off the Coral Shelf site. */
-    var p = ER.PLANETS[2];
-    var site = p.sites[0];
-    var spos = ER.sitePos(p, site, game.time);
-    game.ship.x = spos.x - 62;
-    game.ship.y = spos.y + 34;
-    game.ship.vx = 6;
-    game.ship.vy = -4;
-    game.ship.heading = 0.5;
-    game.scanPulse = { x: game.ship.x, y: game.ship.y, r: 180, max: ER.SCAN_RANGE };
+    game.ship.x = ER.STATION.x + 70;
+    game.ship.y = ER.STATION.y + 55;
+    game.ship.vx = 0;
+    game.ship.vy = 0;
+    game.ship.heading = -0.6;
     revealAnomaly("GRAVITY LENS", false);
-    logAt(game, "11:41", "FIND", "CINDER — Ashen Flats: +14 He-3 [WORLD 1/6]");
+    logAt(game, "11:41", "FIND", "The Furnace Hymn (CINDER): +14 He-3");
+    logAt(game, "11:41", "NOTE", "Basalt glass, still warm from the first fire.");
     logAt(game, "09:44", "SCAN", "THESSA — Coral Shelf revealed (H2O ICE).");
     logAt(game, "09:30", "SCAN", "THESSA — Sunken Archive revealed (RELIC).");
-    logAt(game, "09:30", "SCAN", "GRAVITY LENS anomaly detected.");
+    logAt(game, "09:28", "MAP", "Sector map open — 6 worlds charted.");
     game.cam = ER.cameraFor(game.ship);
   }
 
@@ -157,14 +157,14 @@
     game.ship.vy = 8;
     game.ship.heading = -0.9;
     game.toast = {
-      text: "DISCOVERY LOGGED — SUNKEN ARCHIVE",
+      text: "DISCOVERY LOGGED — THE LIBRARY OF LIGHT",
       sub: "+1 RELIC  ·  THESSA surveyed 2/6",
       until: game.time + 2.4
     };
     revealAnomaly("DEAD RELAY", false);
-    logAt(game, "09:20", "FIND", "THESSA — Coral Shelf: +16 H2O ICE");
-    logAt(game, "07:02", "FIND", "THESSA — Sunken Archive: +1 RELIC [WORLD 2/6]");
-    logAt(game, "07:02", "NOTE", "A vault under the waves. It hums.");
+    logAt(game, "09:20", "FIND", "The Dusk Garden (THESSA): +16 H2O ICE");
+    logAt(game, "07:02", "FIND", "The Library of Light (THESSA): +1 RELIC");
+    logAt(game, "07:02", "NOTE", "A vault under the waves. The light is still on.");
     logAt(game, "07:00", "SCAN", "THESSA — Kelp Gyre revealed (XENO).");
     logAt(game, "07:00", "SCAN", "DEAD RELAY anomaly detected.");
     game.cam = ER.cameraFor(game.ship);
@@ -187,6 +187,9 @@
     game.worldsSurveyed = 6;
     game.discoveries = 8;
     game.resources = { he3: 52, ice: 56, xeno: 20, relic: 4 };
+    game.credits = 210;
+    game.contracts[0].done = true;
+    game.contracts[1].done = true;
     game.timeBonus = 416;
     game.score = 6 * 200 + 8 * 150 + 52 * 10 + 56 * 8 + 20 * 25 + 4 * 40 + 416;
     game.ship.fuel = 34;
@@ -196,8 +199,9 @@
     game.ship.vx = 0;
     game.ship.vy = 0;
     game.ship.heading = -0.6;
-    logAt(game, "04:12", "FIND", "NYX — Dark Monolith: +2 RELIC [WORLD 6/6]");
+    logAt(game, "04:12", "FIND", "The Warm Stone (NYX): +2 RELIC");
     logAt(game, "03:40", "SCAN", "Survey complete — return to Halcyon Gate.");
+    logAt(game, "03:36", "CONTRACT", "HE-3 RUN delivered: +120 CR. Paid in full.");
     logAt(game, "03:28", "DONE", "Docked at Halcyon Gate — survey complete.");
     game.cam = ER.cameraFor(game.ship);
   }

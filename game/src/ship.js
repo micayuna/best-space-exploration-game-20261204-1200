@@ -8,7 +8,7 @@
   ER.THRUST = 170; /* px per second squared while thrusting. */
   ER.MAX_SPEED = 420;
   ER.FUEL_BURN = 2.6; /* fuel per second of thrust. */
-  ER.SHIP_RADIUS = 13;
+  ER.SHIP_RADIUS = 18; /* collision radius, matches the bigger hull. */
 
   /* A fresh ship, parked beside Halcyon Gate at mission start. */
   ER.createShip = function () {
@@ -135,12 +135,12 @@
   };
 
   ER.spawnExhaust = function (ship) {
-    var bx = ship.x - Math.cos(ship.heading) * 16;
-    var by = ship.y - Math.sin(ship.heading) * 16;
+    var bx = ship.x - Math.cos(ship.heading) * 26;
+    var by = ship.y - Math.sin(ship.heading) * 26;
     var px = -Math.sin(ship.heading), py = Math.cos(ship.heading);
     var j;
     for (j = 0; j < 2; j++) {
-      var side = (j === 0 ? -5 : 5);
+      var side = (j === 0 ? -9 : 9);
       ship.trail.push({
         x: bx + px * side, y: by + py * side,
         vx: -Math.cos(ship.heading) * 60 + (Math.random() - 0.5) * 30,

@@ -31,7 +31,7 @@
     /* Top bar. */
     ctx.fillStyle = "rgba(4,8,18,0.78)";
     ctx.fillRect(0, 0, W, 62);
-    ctx.fillStyle = "rgba(110,231,255,0.35)";
+    ctx.fillStyle = "rgba(125,255,224,0.35)";
     ctx.fillRect(0, 62, W, 1);
 
     /* Fuel + hull, left. */
@@ -88,6 +88,42 @@
     ctx.font = "bold 22px 'Courier New', monospace";
     ctx.fillText("T-" + ER.formatClock(left), W - 14, 46);
 
+    /* Contracts panel, left under the top bar: the Gate's paid jobs,
+       with live cargo progress — the decision you can see. Hidden in
+       sector-map mode so it never covers the map title. */
+    if (game.phase === "playing" && game.contracts && !game.sectorMap) {
+      var cpX = 12, cpY = 76, cpW = 300, cpH = 118;
+      ctx.fillStyle = "rgba(4,8,18,0.72)";
+      ctx.fillRect(cpX, cpY, cpW, cpH);
+      ctx.strokeStyle = "rgba(125,255,224,0.35)";
+      ctx.strokeRect(cpX + 0.5, cpY + 0.5, cpW, cpH);
+      ctx.fillStyle = "#7dffe0";
+      ctx.font = "bold 11px 'Courier New', monospace";
+      ctx.textAlign = "left";
+      ctx.fillText("CONTRACTS — HALCYON GATE", cpX + 10, cpY + 18);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#ffd166";
+      ctx.fillText("CR " + game.credits, cpX + cpW - 10, cpY + 18);
+      var ci;
+      for (ci = 0; ci < game.contracts.length; ci++) {
+        var c = game.contracts[ci];
+        var cy = cpY + 40 + ci * 26;
+        var have = game.resources[c.res];
+        var done = c.done || have >= c.amt;
+        ctx.textAlign = "left";
+        ctx.fillStyle = done ? "#7dffa8" : "#e8efff";
+        ctx.font = "bold 11px 'Courier New', monospace";
+        ctx.fillText((done ? "✓ " : "") + c.title + "  " + Math.min(have, c.amt) + "/" + c.amt, cpX + 10, cy);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#ffd166";
+        ctx.fillText("+" + c.reward + " CR", cpX + cpW - 10, cy);
+        ctx.fillStyle = "#8fa3c8";
+        ctx.font = "10px 'Courier New', monospace";
+        ctx.textAlign = "left";
+        ctx.fillText(c.done ? "PAID IN FULL" : c.text, cpX + 10, cy + 12);
+      }
+    }
+
     /* Storm warning banner under the top bar. */
     if (game.phase === "playing" && left <= ER.STORM_WARN_AT) {
       var blink = (game.time % 1) < 0.6;
@@ -126,7 +162,7 @@
     ctx.fillRect(logX, logY, 430, 5 * 20 + 30);
     ctx.strokeStyle = "rgba(110,231,255,0.35)";
     ctx.strokeRect(logX + 0.5, logY + 0.5, 430, 5 * 20 + 30);
-    ctx.fillStyle = "#6ee7ff";
+    ctx.fillStyle = "#7dffe0";
     ctx.font = "bold 11px 'Courier New', monospace";
     ctx.textAlign = "left";
     ctx.fillText("DISCOVERY LOG", logX + 10, logY + 18);
@@ -141,17 +177,27 @@
       ctx.fillStyle = "#dfe9ff";
       var tw = ctx.measureText("[" + e.t + "] " + e.tag + "  ").width;
       var text = e.text;
-      /* Safety net only: every message the game can log already fits the
-         line (see the shortened FIND / BRIEF / STORM texts), so this
-         never fires in practice. If an unexpected long line ever
-         appears, mark it with an ellipsis instead of silently eating
-         its ending. */
+      /* Word-boundary cut only: a long line is shortened at the last
+         whole word that fits, then marked with an ellipsis — a log
+         line must never end mid-word. (The shot log strings are kept
+         short enough that this rarely fires.) */
       var maxW = 430 - 20 - tw;
       if (ctx.measureText(text).width > maxW) {
-        while (text.length > 2 && ctx.measureText(text + "…").width > maxW) {
-          text = text.slice(0, -1);
+        var words = text.split(" ");
+        var cut = "";
+        var wi;
+        for (wi = 0; wi < words.length; wi++) {
+          var next = cut === "" ? words[wi] : cut + " " + words[wi];
+          if (ctx.measureText(next + "…").width > maxW) break;
+          cut = next;
         }
-        text = text + "…";
+        if (cut === "") {
+          cut = text;
+          while (cut.length > 2 && ctx.measureText(cut + "…").width > maxW) {
+            cut = cut.slice(0, -1);
+          }
+        }
+        text = cut + "…";
       }
       ctx.fillText(text, logX + 10 + tw, ey);
     }
@@ -166,7 +212,7 @@
     ctx.fillRect(mapX, mapY, mapW, mapH);
     ctx.strokeStyle = "rgba(110,231,255,0.35)";
     ctx.strokeRect(mapX + 0.5, mapY + 0.5, mapW, mapH);
-    ctx.fillStyle = "#6ee7ff";
+    ctx.fillStyle = "#7dffe0";
     ctx.font = "bold 11px 'Courier New', monospace";
     ctx.textAlign = "left";
     ctx.fillText("STAR CHART — EMBER REACH", mapX + 8, mapY + 16);
@@ -233,7 +279,7 @@
       ctx.fillText("Survey all six worlds, then dock at Halcyon Gate.", 640, 262);
       ctx.fillStyle = "#8fa3c8";
       ctx.font = "12px 'Courier New', monospace";
-      ctx.fillText("WASD thrust · CLICK waypoint · E scan · F survey / dock", 640, 284);
+      ctx.fillText("WASD thrust · CLICK waypoint · E slow scan · Q deep pulse · F survey / dock", 640, 284);
       ctx.globalAlpha = 1;
     }
 
@@ -280,7 +326,7 @@
       }
     }
     if (revealed > 0) return "FLY TO A REVEALED SITE — DIAMOND MARKER";
-    return "[E] SCAN — REVEAL NEARBY SITES";
+    return "[E] SLOW SCAN FREE · [Q] DEEP PULSE −8 FUEL — REVEAL FAR SITES";
   };
 
   /* Mission-complete debrief with the full score breakdown. */
@@ -306,6 +352,7 @@
       ["Water ice", String(game.resources.ice) + " units", "+" + (game.resources.ice * 8)],
       ["Xenocrystal", String(game.resources.xeno) + " units", "+" + (game.resources.xeno * 25)],
       ["Relics", String(game.resources.relic), "+" + (game.resources.relic * 40)],
+      ["Contracts paid", game.credits + " CR banked", "+" + game.credits],
       ["Time bonus", "T-" + ER.formatClock(Math.max(0, ER.MISSION_SECONDS - game.time)) + " left", "+" + game.timeBonus]
     ];
     ctx.font = "13px 'Courier New', monospace";

@@ -31,6 +31,28 @@
     relic: { label: "RELIC", color: "#ff8fb0", value: 40 }
   };
 
+  /* Contracts: named delivery jobs the Gate pays for. Deliver the cargo
+     at Halcyon Gate to bank credits. A contract is a decision: haul
+     cargo home now, or keep surveying and risk the storm clock. */
+  ER.CONTRACTS = [
+    { id: "he3-run", title: "HE-3 RUN", res: "he3", amt: 40,
+      text: "Deliver 40 He-3 to Halcyon Gate", reward: 120 },
+    { id: "ice-haul", title: "ICE HAUL", res: "ice", amt: 30,
+      text: "Deliver 30 H2O ICE to Halcyon Gate", reward: 90 },
+    { id: "relic-return", title: "RELIC RETURN", res: "relic", amt: 3,
+      text: "Deliver 3 RELIC to Halcyon Gate", reward: 200 }
+  ];
+
+  /* One poetic name per world, for the sector map and the log. */
+  ER.PLANET_TALES = {
+    cinder: "The Furnace Hymn",
+    veyl: "The Green Glass Road",
+    thessa: "The Dusk Garden",
+    korr: "The Singing Caves",
+    sable: "The Patient Eye",
+    nyx: "The Warm Stone"
+  };
+
   /* The star Ember sits at the origin; everything orbits it. */
   ER.STAR = { x: 0, y: 0, radius: 130, name: "EMBER", color: "#ffb347", core: "#fff3c4" };
 
@@ -46,8 +68,8 @@
       orbit: 560, size: 46, speed: 0.020, angle: 0.7,
       color: "#c96b3a", dark: "#6e3418", light: "#f2a868", band: "#8a4a26",
       sites: [
-        { name: "Ashen Flats", a: 0.5, d: 74, res: "he3", amt: 14, note: "Helium-3 locked in basalt glass." },
-        { name: "Magma Vent", a: 2.7, d: 68, res: "he3", amt: 18, note: "Vent gas runs hot with Helium-3." }
+        { name: "Ashen Flats", a: 0.5, d: 74, res: "he3", amt: 14, story: "The Furnace Hymn", note: "Basalt glass, still warm from the first fire. The flats hum when the wind crosses them, low as a furnace remembering." },
+        { name: "Magma Vent", a: 2.7, d: 68, res: "he3", amt: 18, story: "Heart of Cinder", note: "The vent breathes in slow sighs. Old surveyors called it the Heart of Cinder, and left a marker no one has ever moved." }
       ]
     },
     {
@@ -55,9 +77,9 @@
       orbit: 900, size: 58, speed: 0.014, angle: 2.4,
       color: "#d9a05b", dark: "#8a5f2c", light: "#f4d194", band: "#b57e3e",
       sites: [
-        { name: "Glass Dunes", a: 1.1, d: 88, res: "ice", amt: 12, note: "Fused sand hides buried water ice." },
-        { name: "Buried Relay", a: 3.6, d: 82, res: "relic", amt: 1, note: "A dead relay, older than the Gate." },
-        { name: "Salt Pan", a: 5.2, d: 92, res: "ice", amt: 10, note: "Brine flats, easy ice to lift." }
+        { name: "Glass Dunes", a: 1.1, d: 88, res: "ice", amt: 12, story: "The Green Glass Road", note: "Dunes of fused sand, green as bottle glass. Under the crest, a buried road runs straight toward the sun." },
+        { name: "Buried Relay", a: 3.6, d: 82, res: "relic", amt: 1, story: "Amara's Relay", note: "A relay older than the Gate, its dish still pointed home. Someone scratched a name into its base: AMARA." },
+        { name: "Salt Pan", a: 5.2, d: 92, res: "ice", amt: 10, story: "The Bone-White Sea", note: "Brine flats white as bone. The salt crunches underfoot and tastes, impossibly, of rain." }
       ]
     },
     {
@@ -65,9 +87,9 @@
       orbit: 1240, size: 66, speed: 0.010, angle: 4.1,
       color: "#2e7fb8", dark: "#14486e", light: "#7cc7ee", band: "#3f9bd4",
       sites: [
-        { name: "Coral Shelf", a: 0.9, d: 98, res: "ice", amt: 16, note: "Shallow shelf, clean water ice." },
-        { name: "Sunken Archive", a: 3.1, d: 92, res: "relic", amt: 1, note: "A vault under the waves. It hums." },
-        { name: "Kelp Gyre", a: 5.4, d: 100, res: "xeno", amt: 6, note: "Xenocrystal grows in the gyre." }
+        { name: "Coral Shelf", a: 0.9, d: 98, res: "ice", amt: 16, story: "The Dusk Garden", note: "Coral the colour of dusk. Something gardens." },
+        { name: "Sunken Archive", a: 3.1, d: 92, res: "relic", amt: 1, story: "The Library of Light", note: "A vault under the waves. Inside, the records are written in light — and the light is still on." },
+        { name: "Kelp Gyre", a: 5.4, d: 100, res: "xeno", amt: 6, story: "The Lantern Gyre", note: "The gyre turns slow as a held breath. Xenocrystal grows along the kelp like lanterns hung for a festival." }
       ]
     },
     {
@@ -75,8 +97,8 @@
       orbit: 1620, size: 54, speed: 0.0075, angle: 5.5,
       color: "#a8c8e0", dark: "#5d7f9c", light: "#e8f4ff", band: "#c3d9ec",
       sites: [
-        { name: "Frost Caves", a: 1.8, d: 84, res: "ice", amt: 18, note: "Cave ice, pure and cold." },
-        { name: "Ice Ridge", a: 4.4, d: 80, res: "xeno", amt: 5, note: "Xenocrystal veins in the ridge." }
+        { name: "Frost Caves", a: 1.8, d: 84, res: "ice", amt: 18, story: "The Singing Caves", note: "The caves sing when the cold deepens — thin, high notes, one per icicle, a chorus of ice." },
+        { name: "Ice Ridge", a: 4.4, d: 80, res: "xeno", amt: 5, story: "The Blue Vein", note: "A ridge of blue ice, veined with crystal. The veins pulse, faintly, in time with the ship's own heartbeat." }
       ]
     },
     {
@@ -85,9 +107,9 @@
       color: "#c98f4e", dark: "#7a5222", light: "#f0c184", band: "#a87438",
       ring: true,
       sites: [
-        { name: "Ring Shards", a: 0.3, d: 150, res: "he3", amt: 20, note: "Ring ice rich in Helium-3." },
-        { name: "Storm Eye", a: 2.9, d: 132, res: "xeno", amt: 8, note: "Xenocrystal rides the storm." },
-        { name: "Shepherd Moon", a: 4.8, d: 158, res: "relic", amt: 1, note: "A small moon with a carved door." }
+        { name: "Ring Shards", a: 0.3, d: 150, res: "he3", amt: 20, story: "The Fallen Ring", note: "Shards of the old ring, tumbling slow. Each one carries a layer of dust from a world that is gone." },
+        { name: "Storm Eye", a: 2.9, d: 132, res: "xeno", amt: 8, story: "The Patient Eye", note: "The storm's eye is calm as a held gaze. Inside it, the wind writes and rewrites the same word: STAY." },
+        { name: "Shepherd Moon", a: 4.8, d: 158, res: "relic", amt: 1, story: "The Open Door", note: "A small moon with a carved door. The door is open. No footprints lead in — or out." }
       ]
     },
     {
@@ -95,8 +117,8 @@
       orbit: 2420, size: 48, speed: 0.0038, angle: 3.3,
       color: "#5a5f8a", dark: "#2c2f4d", light: "#9aa2d6", band: "#43486e",
       sites: [
-        { name: "Dark Monolith", a: 2.0, d: 76, res: "relic", amt: 2, note: "A monolith that was never built by us." },
-        { name: "Frozen Vault", a: 4.9, d: 72, res: "xeno", amt: 9, note: "Xenocrystal sleeps in the vault." }
+        { name: "Dark Monolith", a: 2.0, d: 76, res: "relic", amt: 2, story: "The Warm Stone", note: "A monolith that was never built by us. It is warm to the touch, and it is listening." },
+        { name: "Frozen Vault", a: 4.9, d: 72, res: "xeno", amt: 9, story: "The Dreaming Vault", note: "Xenocrystal sleeps in the vault, dreaming in colours no one has named yet." }
       ]
     }
   ];
@@ -134,18 +156,19 @@
 
   /* Derelict wrecks: fly close and press F to salvage their cargo. */
   ER.DERELICTS = [
-    { x: -1560, y: 1080, name: "DERELICT HAULER", res: "relic", amt: 1, note: "A hauler, crew gone, cargo intact." },
-    { x: 1250, y: -950, name: "DERELICT SURVEYOR", res: "xeno", amt: 5, note: "A surveyor that saw too much." },
-    { x: 620, y: -1420, name: "DERELICT SHUTTLE", res: "he3", amt: 12, note: "A shuttle, tanks still half full." },
-    { x: 1750, y: 620, name: "DERELICT PROBE", res: "xeno", amt: 5, note: "A probe, still warm, still talking." }
+    { x: -1560, y: 1080, name: "DERELICT HAULER", res: "relic", amt: 1, note: "A hauler, crew gone, cargo intact. The galley coffee is still warm — the crew left in a hurry, or never left at all." },
+    { x: 1250, y: -950, name: "DERELICT SURVEYOR", res: "xeno", amt: 5, note: "A surveyor that saw too much. Its log ends mid-sentence, the last word underlined twice: TURN BACK." },
+    { x: 620, y: -1420, name: "DERELICT SHUTTLE", res: "he3", amt: 12, note: "A shuttle, tanks still half full. A child's drawing is taped to the console: a ship, a star, a door." },
+    { x: 1750, y: 620, name: "DERELICT PROBE", res: "xeno", amt: 5, note: "A probe, still warm, still talking. It repeats one set of coordinates, over and over, patient as a prayer." },
+    { x: -2613, y: 806, name: "DERELICT FREIGHTER", res: "ice", amt: 10, note: "A freighter, holds burst open. The manifest lists cargo that was never loaded — and cargo that was never meant to be." }
   ];
 
   /* Anomalies: strange signals. Scan (E) to reveal, fly close and
      press F to investigate. */
   ER.ANOMALIES = [
-    { x: -1850, y: 560, name: "WHISPER SIGNAL", res: "xeno", amt: 4, note: "A signal that answers in your own voice." },
-    { x: 1150, y: -700, name: "GRAVITY LENS", res: "xeno", amt: 4, note: "Light bends here for no reason at all." },
-    { x: 1000, y: 1100, name: "DEAD RELAY", res: "relic", amt: 1, note: "An old relay, still warm, still talking." }
+    { x: -1850, y: 560, name: "WHISPER SIGNAL", res: "xeno", amt: 4, note: "A signal that answers in your own voice. It knows your name — and the name you almost chose." },
+    { x: 1150, y: -700, name: "GRAVITY LENS", res: "xeno", amt: 4, note: "Light bends here for no reason at all. For a moment, the stars spell something. Then they forget." },
+    { x: 1000, y: 1100, name: "DEAD RELAY", res: "relic", amt: 1, note: "An old relay, still warm, still talking. It broadcasts a lullaby to a colony that no longer exists." }
   ];
 
   /* Comets: bright heads, long tails, always moving. */
